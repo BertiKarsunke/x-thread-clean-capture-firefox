@@ -124,3 +124,62 @@ test('pickThreadData keeps same-author tweets primary and separates nearby repli
   assert.deepEqual(thread.tweets.map((tweet) => tweet.statusId), ['100', '101', '102']);
   assert.deepEqual(thread.additionalTweets.map((tweet) => tweet.statusId), ['300']);
 });
+
+test('author avatars stay associated with the post and the quoted author', () => {
+  const article = mount(`
+    <article data-testid="tweet" data-height="500">
+      <a href="/someone"><img src="https://pbs.twimg.com/profile_images/1/unrelated.jpg"></a>
+      <div data-testid="Tweet-User-Avatar">
+        <a href="/Alice/photo"><img src="https://pbs.twimg.com/profile_images/2/alice_normal.jpg?discard=1"></a>
+      </div>
+      <a role="link" href="/alice/status/100"><span>Alice</span><span>@alice</span><time datetime="2026-06-01T00:00:00.000Z"></time></a>
+      <div data-testid="tweetText">Commentary</div>
+      <div role="link" tabindex="0" data-top="160" data-height="220">
+        <div data-testid="UserAvatar-Container-bob"><img srcset="https://pbs.twimg.com/profile_images/3/bob_normal.png 1x"></div>
+        <a role="link" href="/bob/status/200"><span>Bob</span><span>@bob</span><time datetime="2026-06-01T00:01:00.000Z"></time></a>
+        <div data-testid="tweetText">Original post</div>
+      </div>
+    </article>
+  `);
+
+  const tweet = extractor.articleToTweet(article);
+  assert.equal(tweet.avatarUrl, 'https://pbs.twimg.com/profile_images/2/alice_normal.jpg');
+  assert.equal(tweet.quotedTweet.avatarUrl, 'https://pbs.twimg.com/profile_images/3/bob_normal.png');
+  assert.deepEqual(tweet.media, []);
+  assert.deepEqual(tweet.quotedTweet.media, []);
+});
+
+test('avatar extraction ignores default photos, media, and non-X hosts', () => {
+  const article = mount(`
+    <article data-testid="tweet">
+      <a role="link" href="/alice/status/100"><span>Alice</span><span>@alice</span><time datetime="2026-06-01T00:00:00.000Z"></time></a>
+      <a href="/alice"><img src="https://pbs.twimg.com/sticky/default_profile_images/default_profile_normal.png"></a>
+      <a href="/alice"><img src="https://pbs.twimg.com/media/attachment.jpg"></a>
+      <a href="/alice"><img src="https://example.test/profile_images/1/alice.png"></a>
+      <div data-testid="tweetText">No author photo</div>
+    </article>
+  `);
+
+  assert.equal(extractor.articleToTweet(article).avatarUrl, '');
+});
+
+test('merge preserves author photos across scroll passes and duplicate rows', () => {
+  const avatarUrl = 'https://pbs.twimg.com/profile_images/4/alice.png';
+  const quoteAvatar = 'https://pbs.twimg.com/profile_images/5/bob.png';
+  const first = {
+    statusId: '100', handle: '@alice', text: 'one', top: 0, avatarUrl,
+    quotedTweet: { handle: '@bob', avatarUrl: quoteAvatar }
+  };
+  const later = {
+    statusId: '100', handle: '@alice', text: 'updated', top: 1, avatarUrl: '',
+    quotedTweet: { handle: '@bob', avatarUrl: '' }
+  };
+  const collected = new Map();
+  extractor.mergeTweets(collected, [first, later]);
+  assert.equal(collected.get('100').avatarUrl, avatarUrl);
+  assert.equal(collected.get('100').quotedTweet.avatarUrl, quoteAvatar);
+
+  const thread = extractor.pickThreadData([first, later], '100', '@alice');
+  assert.equal(thread.tweets[0].avatarUrl, avatarUrl);
+  assert.equal(thread.tweets[0].quotedTweet.avatarUrl, quoteAvatar);
+});

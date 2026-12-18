@@ -27,8 +27,8 @@ browser.runtime.onMessage.addListener((message) => {
       .catch((error) => ({ ok: false, error: error.message }));
   }
 
-  if (message?.type === 'X_THREAD_CAPTURE_FETCH_IMAGE') {
-    return fetchImageAsDataUrl(message.url)
+  if (message?.type === 'X_THREAD_CAPTURE_FETCH_IMAGE' || message?.type === 'X_THREAD_CAPTURE_FETCH_AVATAR') {
+    return fetchImageAsDataUrl(message.url, message.type === 'X_THREAD_CAPTURE_FETCH_AVATAR')
       .then((dataUrl) => ({ ok: true, dataUrl }))
       .catch((error) => ({ ok: false, error: error.message }));
   }
@@ -113,19 +113,36 @@ async function openErrorPage(message) {
   await browser.tabs.create({ url: browser.runtime.getURL('capture.html') });
 }
 
-async function fetchImageAsDataUrl(rawUrl) {
+async function fetchImageAsDataUrl(rawUrl, avatarOnly = false) {
   const url = new URL(rawUrl);
   if (url.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(url.hostname)) {
     throw new Error(`Blocked unsupported image host: ${url.hostname}`);
   }
 
-  const response = await fetch(url.toString(), { credentials: 'omit', cache: 'force-cache' });
+  const options = { credentials: 'omit', cache: 'force-cache' };
+  if (avatarOnly) {
+    if (url.port || url.username || url.password || !/^\/profile_images\/\d+\/[^/]+$/.test(url.pathname)) {
+      throw new Error('Invalid X profile image URL');
+    }
+    url.search = '';
+    url.hash = '';
+    options.redirect = 'error';
+    options.signal = AbortSignal.timeout(4500);
+  }
+  const response = await fetch(url.toString(), options);
   if (!response.ok) throw new Error(`Image fetch failed: HTTP ${response.status}`);
 
-  const contentType = response.headers.get('content-type') || 'image/jpeg';
-  if (!contentType.startsWith('image/')) throw new Error(`Unsupported image type: ${contentType}`);
+  const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() || 'image/jpeg';
+  if (!contentType.startsWith('image/') || (avatarOnly && !/^image\/(?:jpeg|png|gif|webp|avif)$/.test(contentType))) {
+    throw new Error(`Unsupported image type: ${contentType}`);
+  }
 
+  const maxAvatarBytes = 1024 * 1024;
+  if (avatarOnly && Number(response.headers.get('content-length')) > maxAvatarBytes) {
+    throw new Error('X profile image is too large');
+  }
   const buffer = await response.arrayBuffer();
+  if (avatarOnly && buffer.byteLength > maxAvatarBytes) throw new Error('X profile image is too large');
   return `data:${contentType};base64,${arrayBufferToBase64(buffer)}`;
 }
 

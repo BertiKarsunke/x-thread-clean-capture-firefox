@@ -212,12 +212,22 @@ input[type="checkbox"] {
   align-self: stretch;
 }
 
+.authorAvatar,
+.authorInitial {
+  width: var(--avatar-size, var(--marker-size));
+  height: var(--avatar-size, var(--marker-size));
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.authorAvatar {
+  display: block;
+  object-fit: cover;
+}
+
 .authorInitial {
   display: grid;
-  width: var(--marker-size);
-  height: var(--marker-size);
   place-items: center;
-  border-radius: 50%;
   color: var(--x-avatar-text);
   background: var(--x-avatar);
   font-weight: 700;
@@ -366,6 +376,10 @@ input[type="checkbox"] {
 }
 
 .quoteTop {
+  --avatar-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-bottom: 4px;
   color: var(--x-muted);
   font-size: 14px;
