@@ -2,15 +2,17 @@
   color-scheme: dark;
   --x-bg: #000;
   --x-panel: #000;
-  --x-panel-soft: #080808;
+  --x-panel-soft: #0a0a0a;
+  --x-avatar: #15202b;
+  --x-avatar-text: #8ecdf8;
   --x-border: #2f3336;
   --x-border-soft: #202327;
   --x-text: #e7e9ea;
-  --x-muted: #71767b;
+  --x-muted: #8b98a5;
   --x-muted-strong: #8b98a5;
   --x-accent: #1d9bf0;
-  --x-accent-soft: rgba(29, 155, 240, .12);
   --x-danger-soft: rgba(244, 33, 46, .14);
+  --x-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -19,7 +21,7 @@ body {
   margin: 0;
   background: var(--x-bg);
   color: var(--x-text);
-  font: 15px/1.42 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font: 15px/1.42 var(--x-font);
 }
 
 main {
@@ -134,12 +136,26 @@ input[type="checkbox"] {
   padding: 0;
   border-right: 1px solid var(--x-border);
   border-left: 1px solid var(--x-border);
+  color: var(--x-text);
   background: var(--x-panel);
   overflow: hidden;
-  font-size: var(--capture-font-scale, 100%);
+  font: var(--capture-font-size, 15px)/1.42 var(--x-font);
 }
 
-#capture.themeLight {
+#capture[data-theme="dim"] {
+  --x-bg: #15202b;
+  --x-panel: #15202b;
+  --x-panel-soft: #192734;
+  --x-avatar: #22374a;
+  --x-border: #38444d;
+  --x-border-soft: #253341;
+  --x-text: #f7f9f9;
+}
+
+#capture[data-theme="light"] {
+  color-scheme: light;
+  --x-avatar: #e8f5fd;
+  --x-avatar-text: #075987;
   --x-bg: #fff;
   --x-panel: #fff;
   --x-panel-soft: #f7f9f9;
@@ -148,8 +164,6 @@ input[type="checkbox"] {
   --x-text: #0f1419;
   --x-muted: #536471;
   --x-muted-strong: #536471;
-  color: var(--x-text);
-  background: var(--x-panel);
 }
 
 #capture.hideMetadata .header,
@@ -174,12 +188,50 @@ input[type="checkbox"] {
 }
 
 .tweet {
-  padding: 14px 16px 16px;
+  --marker-size: 40px;
+  display: grid;
+  grid-template-columns: var(--marker-size) minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 12px 16px;
+}
+
+.tweet:not(.threadContinues) {
   border-bottom: 1px solid var(--x-border);
 }
 
 .tweet:last-child {
   border-bottom: 0;
+}
+
+.tweetContent {
+  min-width: 0;
+}
+
+.tweetMarker {
+  position: relative;
+  align-self: stretch;
+}
+
+.authorInitial {
+  display: grid;
+  width: var(--marker-size);
+  height: var(--marker-size);
+  place-items: center;
+  border-radius: 50%;
+  color: var(--x-avatar-text);
+  background: var(--x-avatar);
+  font-weight: 700;
+}
+
+.threadContinues .tweetMarker::after {
+  position: absolute;
+  top: calc(var(--marker-size) + 4px);
+  bottom: -20px;
+  left: calc(50% - 1px);
+  width: 2px;
+  border-radius: 2px;
+  background: var(--x-border);
+  content: "";
 }
 
 .tweetTop {
@@ -188,7 +240,7 @@ input[type="checkbox"] {
   gap: 12px;
   margin-bottom: 4px;
   color: var(--x-muted);
-  font-size: 15px;
+  font-size: 1em;
 }
 
 .tweetAuthor {
@@ -197,11 +249,12 @@ input[type="checkbox"] {
   align-items: baseline;
   gap: 4px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .authorName {
   color: var(--x-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .handle {
@@ -235,8 +288,16 @@ input[type="checkbox"] {
   color: var(--x-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 20px;
+  font-size: 1em;
   line-height: 1.45;
+}
+
+.leadTweet .text {
+  font-size: 1.25em;
+}
+
+.tweetTime {
+  margin-top: 10px;
 }
 
 .mediaBlock {
@@ -288,15 +349,6 @@ input[type="checkbox"] {
   text-transform: uppercase;
 }
 
-.hasQuotedTweet::before {
-  content: "Quote";
-  display: inline-flex;
-  margin-bottom: 8px;
-  color: var(--x-muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .quoteDivider {
   display: none;
 }
@@ -323,7 +375,7 @@ input[type="checkbox"] {
   color: var(--x-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 1em;
   line-height: 1.42;
 }
 
@@ -437,9 +489,6 @@ input[type="checkbox"] {
     text-align: left;
   }
 
-  .text {
-    font-size: 18px;
-  }
 }
 
 @media print {

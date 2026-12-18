@@ -7,11 +7,11 @@ X/Twitter thread 페이지에서 주변 UI 없이 텍스트와 첨부 이미지�
 - `x.com/.../status/...`, `twitter.com/.../status/...` 페이지에서 동작합니다.
 - 트윗 페이지에서 확장 아이콘을 누르면 같은 작성자의 thread 트윗을 자동 스크롤로 수집합니다.
 - 트윗 텍스트, 작성자, 핸들, 타임스탬프, 순서, 첨부 이미지를 추출합니다.
-- 깔끔한 capture 페이지를 열어 thread 내용만 보여줍니다.
+- 작성자 이니셜과 스레드 연결선을 사용해 X의 글 흐름을 살리고, 저장 이미지에는 편집용 버튼과 순번을 넣지 않습니다.
 - **Download PNG**로 이미지 저장, **Copy image**로 이미지 클립보드 복사, **Copy text**와 **Copy markdown**으로 텍스트/마크다운 복사가 가능합니다.
-- 캡처 페이지에서 theme, width, text size, metadata, watermark 설정을 조정할 수 있고 설정은 Firefox local storage에 저장됩니다.
+- 기본 테마는 X의 **Lights out**(검정)입니다. **Dim**(짙은 남색)과 **Light**(흰색)도 선택할 수 있으며, 미리보기와 PNG 저장·이미지 복사에 같은 테마가 적용됩니다. 테마, 너비, 글자 크기, 메타데이터, 워터마크 설정은 Firefox local storage에 저장됩니다.
 - 캡처 페이지에서 각 tweet을 `비노출/노출`로 토글할 수 있고, 추가 thread/reply는 버튼으로 표시하거나 숨길 수 있습니다.
-- 인용 tweet은 `QUOTE TWEET · 인용 작성글` 배지와 `ORIGINAL TWEET · 인용 원문` 카드/구분선으로 명확히 구별해서 표시합니다. quote/original 이미지는 quote card DOM root를 최우선 기준으로 분리하고, root가 애매할 때만 text/media 위치 fallback을 적용합니다.
+- 인용 tweet의 원문은 별도 테두리 카드로 표시합니다. quote/original 이미지는 quote card DOM root를 최우선 기준으로 분리하고, root가 애매할 때만 text/media 위치 fallback을 적용합니다.
 - 수집 결과에는 scroll pass, collected tweet count, image fetch failure 같은 collection metadata가 포함되어 캡처 누락 가능성을 확인할 수 있습니다.
 
 ## 의도적으로 제외한 것
@@ -53,7 +53,7 @@ npm run lint:extension
 
 1. 확장 아이콘 클릭 후 capture page가 열리는지 확인합니다.
 2. quote tweet, 이미지가 있는 thread, 긴 thread에서 누락/중복이 없는지 확인합니다.
-3. theme, width, text size, metadata, watermark 설정을 바꾸고 PNG 결과에 반영되는지 확인합니다.
+3. Lights out, Dim, Light를 각각 선택해 PNG 배경이 미리보기와 같은지 확인합니다. 너비, 글자 크기, 메타데이터, 워터마크 설정도 PNG에 반영되어야 합니다.
 4. Download PNG, Copy text, Copy markdown을 확인합니다.
 5. Copy image는 Firefox clipboard image 지원 환경에서 확인하고, 미지원 환경에서는 fallback 안내 문구가 표시되는지 확인합니다.
 

@@ -12,10 +12,7 @@ const WIDTH_PRESETS = {
   standard: 760,
   wide: 960
 };
-const EXPORT_BACKGROUNDS = {
-  dark: '#000000',
-  light: '#f8fafc'
-};
+const CAPTURE_THEMES = new Set(['dark', 'dim', 'light']);
 let latestThread = null;
 let showAdditional = false;
 let captureSettings = { ...DEFAULT_SETTINGS };
@@ -74,7 +71,7 @@ async function loadSettings() {
 function normalizeSettings(settings) {
   const next = { ...DEFAULT_SETTINGS, ...(settings || {}) };
   if (!WIDTH_PRESETS[next.widthPreset]) next.widthPreset = DEFAULT_SETTINGS.widthPreset;
-  if (!EXPORT_BACKGROUNDS[next.theme]) next.theme = DEFAULT_SETTINGS.theme;
+  if (!CAPTURE_THEMES.has(next.theme)) next.theme = DEFAULT_SETTINGS.theme;
   next.fontScale = Math.min(120, Math.max(90, Number(next.fontScale) || DEFAULT_SETTINGS.fontScale));
   next.showMetadata = Boolean(next.showMetadata);
   next.showWatermark = Boolean(next.showWatermark);
@@ -104,10 +101,10 @@ async function updateCaptureSettings() {
 }
 
 function applyCaptureSettings() {
-  captureEl.classList.toggle('themeLight', captureSettings.theme === 'light');
+  captureEl.dataset.theme = captureSettings.theme;
   captureEl.classList.toggle('hideMetadata', !captureSettings.showMetadata);
   captureEl.style.setProperty('--capture-width', `${WIDTH_PRESETS[captureSettings.widthPreset]}px`);
-  captureEl.style.setProperty('--capture-font-scale', `${captureSettings.fontScale}%`);
+  captureEl.style.setProperty('--capture-font-size', `${15 * captureSettings.fontScale / 100}px`);
 }
 
 async function hydrateTweetMedia(thread) {
@@ -172,24 +169,41 @@ function renderThread(thread) {
 }
 
 function renderTweetList(root, tweets, total, group) {
-  for (const tweet of tweets) {
+  const rows = tweets.map((tweet) => {
     const key = getTweetKey(tweet, group);
+    return { tweet, key, hidden: hiddenTweetKeys.has(key) };
+  });
+  const visibleRows = rows.filter(({ hidden }) => !hidden);
+  const firstVisible = group === 'main' ? visibleRows[0] : null;
+  const lastVisible = visibleRows[visibleRows.length - 1];
+
+  for (const row of rows) {
+    const { tweet, key, hidden } = row;
     const article = document.createElement('article');
-    article.className = `tweet${tweet.quotedTweet ? ' hasQuotedTweet' : ''}${hiddenTweetKeys.has(key) ? ' hiddenTweet' : ''}`;
+    article.className = 'tweet';
+    article.classList.toggle('leadTweet', row === firstVisible);
+    article.classList.toggle('threadContinues', !hidden && row !== lastVisible);
+    article.classList.toggle('hiddenTweet', hidden);
     article.dataset.tweetKey = key;
+    const initial = Array.from((tweet.authorName || tweet.handle || '').trim().replace(/^@/, ''))[0];
     article.replaceChildren(...htmlFragment(`
-      <div class="tweetTop">
-        ${renderAuthorIdentity(tweet.handle || '', tweet.authorName || '')}
-        <div class="tweetControls">
-          <span class="index">${tweet.index}/${total}</span>
-          <button class="tweetVisibility" type="button" data-tweet-key="${escapeHtml(key)}">${hiddenTweetKeys.has(key) ? '노출' : '비노출'}</button>
-        </div>
+      <div class="tweetMarker" aria-hidden="true">
+        <span class="authorInitial">${escapeHtml(initial?.toUpperCase() || '•')}</span>
       </div>
-      <div class="text">${escapeHtml(tweet.text || '')}</div>
-      ${renderLinks(tweet.links || [], tweet.quotedTweet ? 'QUOTE TWEET LINK' : 'TWEET LINK')}
-      ${renderMedia(tweet.media || [], tweet.quotedTweet ? 'quote' : 'tweet')}
-      ${renderQuotedTweet(tweet.quotedTweet)}
-      ${tweet.time ? `<div class="meta">${escapeHtml(new Date(tweet.time).toLocaleString())}</div>` : ''}
+      <div class="tweetContent">
+        <div class="tweetTop">
+          ${renderAuthorIdentity(tweet.handle || '', tweet.authorName || '')}
+          <div class="tweetControls">
+            <span class="index">${tweet.index}/${total}</span>
+            <button class="tweetVisibility" type="button" data-tweet-key="${escapeHtml(key)}">${hidden ? '노출' : '비노출'}</button>
+          </div>
+        </div>
+        <div class="text">${escapeHtml(tweet.text || '')}</div>
+        ${renderLinks(tweet.links || [], tweet.quotedTweet ? 'QUOTE TWEET LINK' : 'TWEET LINK')}
+        ${renderMedia(tweet.media || [], tweet.quotedTweet ? 'quote' : 'tweet')}
+        ${renderQuotedTweet(tweet.quotedTweet)}
+        ${tweet.time ? `<div class="meta tweetTime">${escapeHtml(new Date(tweet.time).toLocaleString())}</div>` : ''}
+      </div>
     `));
     root.append(article);
   }
@@ -397,16 +411,19 @@ async function elementToPngBlob(element) {
   const rect = element.getBoundingClientRect();
   const width = Math.ceil(rect.width);
   const height = Math.ceil(element.scrollHeight);
+  // Use the visible palette for the SVG and canvas as well, so the PNG is opaque
+  // and theme colors do not drift between preview, download and clipboard.
+  const background = getComputedStyle(element).backgroundColor;
   const clone = element.cloneNode(true);
   clone.querySelectorAll('.hiddenTweet').forEach((node) => node.remove());
   clone.querySelectorAll('.additionalThread.hidden').forEach((node) => node.remove());
-  clone.querySelectorAll('button').forEach((node) => node.remove());
+  clone.querySelectorAll('.tweetControls').forEach((node) => node.remove());
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   clone.style.width = `${width}px`;
   clone.style.margin = '0';
   clone.style.boxShadow = 'none';
   clone.style.borderRadius = '0';
-  clone.style.background = EXPORT_BACKGROUNDS[captureSettings.theme];
+  clone.style.background = background;
 
   const css = [...document.styleSheets]
     .map((sheet) => {
@@ -418,9 +435,9 @@ async function elementToPngBlob(element) {
   const xhtml = new XMLSerializer().serializeToString(clone);
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-      <rect width="100%" height="100%" fill="${EXPORT_BACKGROUNDS[captureSettings.theme]}" />
+      <rect width="100%" height="100%" fill="${background}" />
       <foreignObject width="100%" height="100%">
-        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px; min-height:${height}px; background:${EXPORT_BACKGROUNDS[captureSettings.theme]};">
+        <div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px; min-height:${height}px; background:${background};">
           <style>${css}</style>${xhtml}
         </div>
       </foreignObject>
@@ -438,7 +455,7 @@ async function elementToPngBlob(element) {
     canvas.width = Math.ceil(width * scale);
     canvas.height = Math.ceil(height * scale);
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = EXPORT_BACKGROUNDS[captureSettings.theme];
+    ctx.fillStyle = background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0);
