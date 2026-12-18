@@ -135,3 +135,33 @@ test('isXStatusUrl rejects status subpages', () => {
   assert.equal(background.isXStatusUrl('https://x.com/zzzcokr/status/2063264472018604125/analytics'), false);
   assert.equal(background.isXStatusUrl('https://x.com/zzzcokr/status/2063264472018604125'), true);
 });
+
+test('avatar message only fetches X profile paths and does not send credentials or follow redirects', async () => {
+  let onMessage;
+  let networkRequests = 0;
+  const realFetch = global.fetch;
+  loadBackgroundWithBrowser({
+    browserAction: { onClicked: { addListener() {} } },
+    runtime: { onMessage: { addListener(listener) { onMessage = listener; } } }
+  });
+  global.fetch = async (url, options) => {
+    networkRequests += 1;
+    assert.equal(url, 'https://pbs.twimg.com/profile_images/123/photo.png');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    return new Response('fixture', { headers: { 'Content-Type': 'image/png' } });
+  };
+
+  const fetchAvatar = (url) => onMessage({ type: 'X_THREAD_CAPTURE_FETCH_AVATAR', url });
+  try {
+    assert.equal((await fetchAvatar('https://example.test/profile_images/123/photo.png')).ok, false);
+    assert.equal((await fetchAvatar('https://pbs.twimg.com/media/image.png')).ok, false);
+    assert.equal(networkRequests, 0);
+    assert.deepEqual(await fetchAvatar('https://pbs.twimg.com/profile_images/123/photo.png?extra=ignored'), {
+      ok: true, dataUrl: 'data:image/png;base64,Zml4dHVyZQ=='
+    });
+    assert.equal(networkRequests, 1);
+  } finally {
+    global.fetch = realFetch;
+  }
+});

@@ -16,6 +16,7 @@
         text: betterText ? tweet.text : previous.text,
         authorName: previous.authorName || tweet.authorName,
         handle: previous.handle || tweet.handle,
+        avatarUrl: previous.avatarUrl || tweet.avatarUrl,
         time: previous.time || tweet.time,
         url: previous.url || tweet.url,
         links: mergeLinks(previous.links || [], tweet.links || []),
@@ -35,6 +36,7 @@
       text: (right.text || '').length > (left.text || '').length ? right.text : left.text,
       authorName: left.authorName || right.authorName,
       handle: left.handle || right.handle,
+      avatarUrl: left.avatarUrl || right.avatarUrl,
       url: left.url || right.url,
       links: mergeLinks(left.links || [], right.links || []),
       media: mergeMedia(left.media || [], right.media || [])
@@ -71,6 +73,7 @@
         ...previous,
         ...tweet,
         text: tweet.text.length > previous.text.length ? tweet.text : previous.text,
+        avatarUrl: previous.avatarUrl || tweet.avatarUrl,
         links: mergeLinks(previous.links || [], tweet.links || []),
         media: mergeMedia(previous.media || [], tweet.media || []),
         quotedTweet: mergeQuotedTweet(previous.quotedTweet, tweet.quotedTweet),
@@ -123,6 +126,7 @@
 
     const handle = extractHandle(article, quoteRoot);
     const authorName = extractAuthorName(article, handle, quoteRoot);
+    const avatarUrl = extractAuthorAvatar(article, handle, quoteRoot);
     const time = article.querySelector('time')?.getAttribute('datetime') || '';
     const textNodes = allTextNodes.filter((node) => !quoteRoot?.contains(node));
     const text = textNodes.map(normalizeTweetText).filter(Boolean).join('\n\n');
@@ -145,6 +149,7 @@
       url: link ? new URL(link, global.location.origin).toString() : '',
       authorName,
       handle,
+      avatarUrl,
       time,
       text: text || '[text unavailable]',
       links,
@@ -350,6 +355,7 @@
       url: link ? new URL(link, global.location.origin).toString() : '',
       authorName,
       handle,
+      avatarUrl: extractAuthorAvatar(root, handle),
       text: text || '[text unavailable]',
       links,
       media: cleanMediaItems(media).map((item) => ({ ...item, owner: 'original' }))
@@ -381,6 +387,7 @@
       url: link ? new URL(link, global.location.origin).toString() : '',
       authorName,
       handle,
+      avatarUrl: quoteContainer ? extractAuthorAvatar(quoteContainer, handle) : '',
       text: text || '[text unavailable]',
       links,
       media: cleanMediaItems(media).map((item) => ({ ...item, owner: 'original' })),
@@ -420,6 +427,49 @@
       .map((span) => span.textContent.trim())
       .find((text) => text && text !== handle && !text.startsWith('@'));
     return first || '';
+  }
+
+  function extractAuthorAvatar(root, handle, excludeRoot = null) {
+    const username = String(handle || '').replace(/^@/, '').toLowerCase();
+    if (!/^\w+$/.test(username)) return '';
+
+    for (const img of root.querySelectorAll('img')) {
+      if (excludeRoot?.contains(img)) continue;
+      const url = [img.currentSrc, img.getAttribute('src'), firstSrcFromSrcset(img.getAttribute('srcset'))]
+        .map(normalizeAvatarUrl).find(Boolean);
+      if (!url) continue;
+
+      const link = img.closest('a[href]');
+      const linkedProfile = root.contains(link) ? getLinkedProfile(link.getAttribute('href')) : '';
+      const avatar = img.closest('[data-testid^="UserAvatar-Container-"]');
+      const namedContainer = root.contains(avatar) &&
+        avatar.getAttribute('data-testid').toLowerCase() === `useravatar-container-${username}`;
+      // Prefer a profile link over an unlinked avatar container. Never guess
+      // from the first profile image: a quote or reply can have another author.
+      if (linkedProfile ? linkedProfile === username : namedContainer) return url;
+    }
+    return '';
+  }
+
+  function getLinkedProfile(href) {
+    try {
+      const url = new URL(href, global.location.origin);
+      if (url.protocol !== 'https:' || !/^(?:www\.)?(?:x|twitter)\.com$/.test(url.hostname)) return '';
+      return (url.pathname.match(/^\/(\w+)(?:\/photo)?\/?$/)?.[1] || '').toLowerCase();
+    } catch {
+      return '';
+    }
+  }
+
+  function normalizeAvatarUrl(src) {
+    try {
+      const url = new URL(src);
+      if (url.protocol !== 'https:' || url.hostname !== 'pbs.twimg.com' ||
+        url.port || url.username || url.password || !/^\/profile_images\/\d+\/[^/]+$/.test(url.pathname)) return '';
+      return `${url.origin}${url.pathname}`;
+    } catch {
+      return '';
+    }
   }
 
   function extractTextLinks(textNodes) {
