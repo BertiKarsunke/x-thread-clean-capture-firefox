@@ -7,7 +7,8 @@ X/Twitter thread 페이지에서 주변 UI 없이 텍스트와 첨부 이미지�
 - `x.com/.../status/...`, `twitter.com/.../status/...` 페이지에서 동작합니다.
 - 트윗 페이지에서 확장 아이콘을 누르면 같은 작성자의 thread 트윗을 자동 스크롤로 수집합니다.
 - 트윗 텍스트, 작성자, 핸들, 타임스탬프, 순서, 첨부 이미지를 추출합니다.
-- 작성자 이니셜과 스레드 연결선을 사용해 X의 글 흐름을 살리고, 저장 이미지에는 편집용 버튼과 순번을 넣지 않습니다.
+- 작성자 프로필 사진과 스레드 연결선을 사용해 X의 글 흐름을 살리고, 저장 이미지에는 편집용 버튼과 순번을 넣지 않습니다.
+- 원글·답글·인용글의 작성자 프로필 사진은 X 페이지에서 확인할 수 있을 때만 원형으로 표시합니다. 사진이 없거나 읽지 못하면 이니셜을 사용합니다. 미리보기와 PNG에 동일하게 적용됩니다.
 - **Download PNG**로 이미지 저장, **Copy image**로 이미지 클립보드 복사, **Copy text**와 **Copy markdown**으로 텍스트/마크다운 복사가 가능합니다.
 - 기본 테마는 X의 **Lights out**(검정)입니다. **Dim**(짙은 남색)과 **Light**(흰색)도 선택할 수 있으며, 미리보기와 PNG 저장·이미지 복사에 같은 테마가 적용됩니다. 테마, 너비, 글자 크기, 메타데이터, 워터마크 설정은 Firefox local storage에 저장됩니다.
 - 캡처 페이지에서 각 tweet을 `비노출/노출`로 토글할 수 있고, 추가 thread/reply는 버튼으로 표시하거나 숨길 수 있습니다.
@@ -62,7 +63,7 @@ npm run lint:extension
 - `activeTab`, `tabs`: 현재 X/Twitter 탭과 통신하고, 이미 열린 탭에 content script를 주입합니다.
 - `storage`: 추출한 thread 데이터를 clean capture 페이지에 전달합니다.
 - `storage`: 추출한 thread 데이터와 capture page export 설정을 저장합니다.
-- `https://pbs.twimg.com/*`: tweet 첨부 이미지를 Firefox extension background에서 가져와 PNG에 안전하게 포함합니다.
+- `https://pbs.twimg.com/*`: 글에 표시된 작성자 프로필 사진과 첨부 이미지를 Firefox 확장 기능에서 가져와 PNG에 포함합니다.
 - host 권한은 `https://x.com/*`, `https://www.x.com/*`, `https://twitter.com/*`, `https://www.twitter.com/*`, `https://pbs.twimg.com/*`로 제한했습니다.
 
 ## License

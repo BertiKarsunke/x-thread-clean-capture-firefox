@@ -17,6 +17,7 @@ let latestThread = null;
 let showAdditional = false;
 let captureSettings = { ...DEFAULT_SETTINGS };
 const hiddenTweetKeys = new Set();
+const authorAvatars = new Map();
 
 init();
 
@@ -50,7 +51,7 @@ async function init() {
     return;
   }
 
-  await hydrateTweetMedia(latestThread);
+  await Promise.all([hydrateTweetMedia(latestThread), hydrateAuthorAvatars(latestThread)]);
   renderThread(latestThread);
 
   updateAdditionalButton();
@@ -128,6 +129,27 @@ async function hydrateTweetMedia(thread) {
   if (thread.collectionMeta) thread.collectionMeta.mediaFetchFailures = failures;
 }
 
+async function hydrateAuthorAvatars(thread) {
+  const authors = getAllTweets(thread).flatMap((tweet) => [tweet, tweet.quotedTweet]);
+  const urls = new Set(authors.map((author) => author?.avatarUrl).filter(Boolean));
+
+  await Promise.all([...urls].map(async (url) => {
+    try {
+      const response = await browser.runtime.sendMessage({ type: 'X_THREAD_CAPTURE_FETCH_AVATAR', url });
+      if (!response?.ok || !/^data:image\/(?:jpeg|png|gif|webp|avif);base64,/i.test(response.dataUrl || '')) return;
+
+      // Inline only decoded photos. Remote or broken image loads must never
+      // appear in the SVG clone used by Download and Copy image.
+      const image = new Image();
+      image.src = response.dataUrl;
+      await image.decode();
+      authorAvatars.set(url, response.dataUrl);
+    } catch {
+      // Missing, unavailable and undecodable photos all keep the initial.
+    }
+  }));
+}
+
 function renderThread(thread) {
   if (!thread) return;
   applyCaptureSettings();
@@ -185,10 +207,9 @@ function renderTweetList(root, tweets, total, group) {
     article.classList.toggle('threadContinues', !hidden && row !== lastVisible);
     article.classList.toggle('hiddenTweet', hidden);
     article.dataset.tweetKey = key;
-    const initial = Array.from((tweet.authorName || tweet.handle || '').trim().replace(/^@/, ''))[0];
     article.replaceChildren(...htmlFragment(`
       <div class="tweetMarker" aria-hidden="true">
-        <span class="authorInitial">${escapeHtml(initial?.toUpperCase() || '•')}</span>
+        ${renderAuthorAvatar(tweet)}
       </div>
       <div class="tweetContent">
         <div class="tweetTop">
@@ -274,6 +295,14 @@ function formatIdentity(handle, name) {
   return name || handle || 'Unknown author';
 }
 
+function renderAuthorAvatar(author) {
+  const dataUrl = authorAvatars.get(author.avatarUrl);
+  if (dataUrl) return `<img class="authorAvatar" src="${escapeHtml(dataUrl)}" alt="" />`;
+
+  const initial = Array.from((author.authorName || author.handle || '').trim().replace(/^@/, ''))[0];
+  return `<span class="authorInitial" aria-hidden="true">${escapeHtml(initial?.toUpperCase() || '•')}</span>`;
+}
+
 function renderAuthorIdentity(handle, name) {
   const separator = name && handle ? ' ' : '';
   return `<div class="tweetAuthor">${name ? `<span class="authorName">${escapeHtml(name)}</span>` : ''}${separator}${handle ? `<span class="handle">${escapeHtml(handle)}</span>` : ''}</div>`;
@@ -285,7 +314,10 @@ function renderQuotedTweet(quotedTweet) {
     <div class="quoteDivider"><span>아래는 인용된 ORIGINAL TWEET</span></div>
     <aside class="quotedTweet" aria-label="인용된 original tweet">
       <div class="quoteBadge">ORIGINAL TWEET · 인용 원문</div>
-      <div class="quoteTop">${renderAuthorIdentity(quotedTweet.handle || '', quotedTweet.authorName || '')}</div>
+      <div class="quoteTop">
+        ${renderAuthorAvatar(quotedTweet)}
+        ${renderAuthorIdentity(quotedTweet.handle || '', quotedTweet.authorName || '')}
+      </div>
       <div class="quoteText">${escapeHtml(quotedTweet.text || '')}</div>
       ${renderLinks(quotedTweet.links || [], 'ORIGINAL TWEET LINK')}
       ${quotedTweet.url ? `<div class="sourceLink"><span>ORIGINAL TWEET URL</span><a href="${escapeHtml(quotedTweet.url)}">${escapeHtml(quotedTweet.url)}</a></div>` : ''}
